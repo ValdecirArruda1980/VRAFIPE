@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VRAFIPE - Consulta de Placa</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 480px; margin: 0 auto; padding: 16px; background: #f4f6f8; }
+    .card { background: #fff; padding: 16px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 14px; }
+    button, .btn-camera {
+      display: block; width: 100%; padding: 14px; font-size: 16px; font-weight: 600;
+      border: none; border-radius: 8px; background: #0d6efd; color: #fff; text-align: center; cursor: pointer;
+    }
+    input[type="text"] {
+      width: 100%; padding: 12px; font-size: 20px; text-transform: uppercase;
+      letter-spacing: 2px; text-align: center; box-sizing: border-box; margin: 10px 0;
+      border: 2px solid #cbd5e1; border-radius: 8px;
+    }
+    #preview { width: 100%; border-radius: 8px; margin-top: 10px; display: none; }
+    .resultado p { margin: 6px 0; font-size: 16px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>VRAFIPE - Foto da Placa</h2>
+    <label class="btn-camera">
+      Abrir Câmera / Enviar Foto
+      <input type="file" id="foto" accept="image/*" capture="environment" hidden>
+    </label>
+    <img id="preview" alt="Prévia da placa">
+  </div>
+  <div class="card">
+    <label for="placa"><strong>Confirme ou digite a placa:</strong></label>
+    <input type="text" id="placa" maxlength="7" placeholder="ABC1D23">
+    <button id="btnConsultar">Consultar Veículo</button>
+  </div>
+  <div class="card resultado" id="resultado" style="display:none;"></div>
+  <script>
+    const inputFoto = document.getElementById("foto");
+    const preview = document.getElementById("preview");
+    const inputPlaca = document.getElementById("placa");
+    const resultado = document.getElementById("resultado");
+    inputFoto.addEventListener("change", async () => {
+      const arquivo = inputFoto.files[0];
+      if (!arquivo) return;
+      preview.src = URL.createObjectURL(arquivo);
+      preview.style.display = "block";
+      const formData = new FormData();
+      formData.append("foto", arquivo);
+      resultado.style.display = "block";
+      resultado.innerHTML = "<p>Lendo placa...</p>";
+      const resp = await fetch("/ler-placa", { method: "POST", body: formData });
+      const data = await resp.json();
+      if (resp.ok) {
+        inputPlaca.value = data.placa;
+        resultado.innerHTML = "<p>Placa lida! Confirme acima e toque em Consultar.</p>";
+      } else {
+        resultado.innerHTML = `<p>Não foi possível ler: ${data.erro}. Digite manualmente.</p>`;
+      }
+    });
+    document.getElementById("btnConsultar").addEventListener("click", async () => {
+      const placa = inputPlaca.value.trim().toUpperCase();
+      if (!placa) return;
+      resultado.style.display = "block";
+      resultado.innerHTML = "<p>Consultando...</p>";
+      const resp = await fetch(`/consultar/${encodeURIComponent(placa)}`);
+      const data = await resp.json();
+      if (!resp.ok) {
+        resultado.innerHTML = `<p>${data.erro}</p>`;
+        return;
+      }
+      resultado.innerHTML = `
+        <p><strong>Placa:</strong> ${data.placa}</p>
+        <p><strong>Marca:</strong> ${data.marca}</p>
+        <p><strong>Modelo:</strong> ${data.modelo}</p>
+        <p><strong>Ano:</strong> ${data.ano}</p>
+        <p><strong>Valor aprox. (FIPE):</strong> ${data.valor_fipe}</p>
+      `;
+    });
+  </script>
+</body>
+</html>
